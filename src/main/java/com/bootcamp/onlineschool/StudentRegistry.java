@@ -32,7 +32,7 @@ public class StudentRegistry {
             throw new IllegalArgumentException("Invalid email format");
         }
         students.add(student);
-        studentMap.put(student.getStudentId(), student);
+        studentMap.put(student.getId(), student);
     }
     
     /**
@@ -53,7 +53,8 @@ public class StudentRegistry {
     public Student findStudentById(String studentId) {
         return studentMap.get(studentId);
     }
-    
+
+   
     /**
      * Find students by name (partial match)
      */
@@ -61,6 +62,19 @@ public class StudentRegistry {
         return students.stream()
                 .filter(s -> s.getName().toLowerCase().contains(name.toLowerCase()))
                 .collect(Collectors.toList());
+    }
+
+
+    /**
+     * Find students by email 
+     */
+
+     public Student findStudentByEmail(String email){
+        
+        return students.stream()
+                .filter(s -> s.getEmail().equalsIgnoreCase(email))
+                .findFirst()
+                .orElse(null);
     }
     
     /**
@@ -120,7 +134,58 @@ public class StudentRegistry {
                 .average()
                 .orElse(0.0);
     }
+
+    /**
+     * Count students in each GPA letter-grade range.
+     */
+    public Map<String, Integer> getGpaDistribution() {
+        Map<String, Integer> distribution = new LinkedHashMap<>();
+        distribution.put("A", 0);
+        distribution.put("B", 0);
+        distribution.put("C", 0);
+        distribution.put("D", 0);
+        distribution.put("F", 0);
+
+        students.stream()
+                .map(Student::getGpa)
+                .map(gpa -> {
+                    if (gpa >= 3.7) return "A";
+                    if (gpa >= 2.7) return "B";
+                    if (gpa >= 1.7) return "C";
+                    if (gpa >= 1.0) return "D";
+                    return "F";
+                })
+                .forEach(grade -> distribution.merge(grade, 1, Integer::sum));
+
+        return distribution;
+    }
     
+    public List<Student> getTopStudents(int n) {
+        if (n <= 0) {
+            throw new IllegalArgumentException("Number of top students must be positive");
+        }
+        if (n > students.size()) {
+            throw new IllegalArgumentException("Number of top students cannot exceed total number of students");
+        }
+
+        return getAllStudentsSortedByGpa().stream()
+                .limit(n)
+                .collect(Collectors.toList());
+    }
+
+    public List<Student> getStudentsByGpaPercentile(double percentile){
+        if(percentile <= 0 || percentile > 100){
+            throw new IllegalArgumentException("Percentile must be between 0 and 100");
+        }
+        int studentCount = (int)Math.ceil((percentile/100) * students.size());
+
+        return getTopStudents(studentCount).stream()
+               .collect(Collectors.toList());
+
+
+    }
+
+
     /**
      * Clear all students
      */
@@ -128,4 +193,34 @@ public class StudentRegistry {
         students.clear();
         studentMap.clear();
     }
+
+    public List<Student> findStudentsByGpaRange(double min, double max){
+        if(min > max){
+            throw new IllegalArgumentException("Min can't be greater than Max");
+        }
+        return students.stream()
+            .filter(s -> s.getGpa() >= min && s.getGpa() <= max)
+            .collect(Collectors.toList());
+    }
+
+    public List<Student> findStudentsByEmailDomain(String domain){
+        if(domain==null || domain.trim().isEmpty()){
+            throw new IllegalArgumentException("Domain can't be empty");
+        }
+        String normalizedDomain = domain.trim();
+        return students.stream()
+            .filter(s -> s.getEmail()
+                .substring(s.getEmail().lastIndexOf('@') + 1)
+                .equals(normalizedDomain))
+            .collect(Collectors.toList());
+        
+    }
+
+    public List<Student> getAllStudentsSorted(Comparator<Student> comparator){
+        List<Student> sorted = new ArrayList<>(students);
+        sorted.sort(comparator);
+        return sorted;
+    }
+
+
 }
