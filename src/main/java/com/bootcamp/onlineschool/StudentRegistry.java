@@ -62,6 +62,47 @@ public class StudentRegistry {
                 .filter(s -> s.getName().toLowerCase().contains(name.toLowerCase()))
                 .collect(Collectors.toList());
     }
+
+    /**
+     * Find a student by email, ignoring case.
+     */
+    public Student findStudentByEmail(String email) {
+        if (email == null || email.isBlank()) {
+            return null;
+        }
+        return students.stream()
+                .filter(student -> student.getEmail().equalsIgnoreCase(email))
+                .findFirst()
+                .orElse(null);
+    }
+
+    /**
+     * Find students whose GPA is within an inclusive range.
+     */
+    public List<Student> findStudentsByGpaRange(double minimum, double maximum) {
+        if (minimum > maximum) {
+            throw new IllegalArgumentException("Minimum GPA cannot exceed maximum GPA");
+        }
+        return students.stream()
+                .filter(student -> student.getGpa() >= minimum && student.getGpa() <= maximum)
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * Find students whose email domain exactly matches the supplied domain.
+     */
+    public List<Student> findStudentsByEmailDomain(String domain) {
+        if (domain == null || domain.isBlank()) {
+            throw new IllegalArgumentException("Email domain cannot be null or blank");
+        }
+        return students.stream()
+                .filter(student -> {
+                    String email = student.getEmail();
+                    int atIndex = email == null ? -1 : email.lastIndexOf('@');
+                    return atIndex >= 0 && email.substring(atIndex + 1).equals(domain);
+                })
+                .collect(Collectors.toList());
+    }
     
     /**
      * Get all students sorted by name
@@ -79,6 +120,50 @@ public class StudentRegistry {
         return students.stream()
                 .sorted(Comparator.comparingDouble(Student::getGpa).reversed())
                 .collect(Collectors.toList());
+    }
+
+    /**
+     * Return the requested number of students with the highest GPAs.
+     */
+    public List<Student> getTopStudents(int count) {
+        if (count <= 0 || count > students.size()) {
+            throw new IllegalArgumentException("Count must be between 1 and the number of students");
+        }
+        return getAllStudentsSortedByGpa().subList(0, count);
+    }
+
+    /**
+     * Count students in the standard A-F GPA bands.
+     */
+    public Map<String, Integer> getGpaDistribution() {
+        Map<String, Integer> distribution = new LinkedHashMap<>();
+        distribution.put("A", 0);
+        distribution.put("B", 0);
+        distribution.put("C", 0);
+        distribution.put("D", 0);
+        distribution.put("F", 0);
+
+        for (Student student : students) {
+            double gpa = student.getGpa();
+            String grade = gpa >= 3.7 ? "A"
+                    : gpa >= 2.7 ? "B"
+                    : gpa >= 1.7 ? "C"
+                    : gpa >= 1.0 ? "D"
+                    : "F";
+            distribution.put(grade, distribution.get(grade) + 1);
+        }
+        return distribution;
+    }
+
+    /**
+     * Return the highest-GPA students in the requested percentile.
+     */
+    public List<Student> getStudentsByGpaPercentile(int percentile) {
+        if (percentile < 1 || percentile > 100) {
+            throw new IllegalArgumentException("Percentile must be between 1 and 100");
+        }
+        int count = (int) Math.ceil(students.size() * percentile / 100.0);
+        return getAllStudentsSortedByGpa().subList(0, count);
     }
     
     /**
